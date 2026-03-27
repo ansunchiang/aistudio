@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { advanceScene, getStageOwner } from "@/lib/pipeline";
+import { advanceScene, canOperateScene, getStageOwner } from "@/lib/pipeline";
 import { getSessionUser } from "@/lib/session";
 import { createSceneEvent, updateStore } from "@/lib/store";
 import { RoleKey } from "@/lib/types";
@@ -29,6 +29,10 @@ export async function POST(request: NextRequest, context: Context) {
 
       if (!scene) {
         throw new Error("Scene not found");
+      }
+
+      if (!canOperateScene(scene, sessionUser.id, sessionUser.role)) {
+        throw new Error("Only the current assignee or admin can advance this scene.");
       }
 
       const previousStatus = scene.status;

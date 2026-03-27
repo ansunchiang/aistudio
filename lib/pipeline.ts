@@ -1,4 +1,4 @@
-import { RoleKey, Scene, SceneStatus } from "@/lib/types";
+import { ModelTaskType, RoleKey, Scene, SceneStatus } from "@/lib/types";
 
 const transitions: Record<SceneStatus, SceneStatus | null> = {
   todo: "script_done",
@@ -53,4 +53,58 @@ export function getStageOwner(status: SceneStatus): RoleKey {
     default:
       return "admin";
   }
+}
+
+export function canOperateScene(scene: Scene, userId: number, role: RoleKey) {
+  return role === "admin" || scene.assigneeId === userId;
+}
+
+export function canGenerateForStage(role: RoleKey, status: SceneStatus, taskType: ModelTaskType) {
+  if (role === "admin") {
+    return taskType === "review";
+  }
+
+  if (role === "writer") {
+    return status === "todo" && (taskType === "script" || taskType === "prompt");
+  }
+
+  if (role === "artist") {
+    return status === "script_done" && taskType === "image";
+  }
+
+  if (role === "editor") {
+    return status === "image_done" && (taskType === "video" || taskType === "tts");
+  }
+
+  return false;
+}
+
+export function getEditableFields(role: RoleKey, status: SceneStatus) {
+  if (role === "admin") {
+    return new Set([
+      "title",
+      "scriptText",
+      "visualPrompt",
+      "imageUrl",
+      "seedValue",
+      "videoUrl",
+      "videoPreset",
+      "audioMode",
+      "assigneeId"
+    ]);
+  }
+
+  if (role === "writer" && status === "todo") {
+    return new Set(["scriptText", "visualPrompt"]);
+  }
+
+  if (role === "artist" && status === "script_done") {
+    return new Set(["visualPrompt", "imageUrl", "seedValue"]);
+  }
+
+  if (role === "editor" && status === "image_done") {
+    return new Set(["videoUrl", "videoPreset", "audioMode"]);
+  }
+
+  return new Set<string>();
 }

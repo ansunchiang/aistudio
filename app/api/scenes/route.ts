@@ -9,8 +9,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (sessionUser.role !== "admin" && sessionUser.role !== "writer") {
-    return NextResponse.json({ error: "Only admin or writer can create scenes." }, { status: 403 });
+  if (sessionUser.role !== "admin") {
+    return NextResponse.json({ error: "Only admin can create scenes." }, { status: 403 });
   }
 
   const body = (await request.json()) as { title?: string };
@@ -25,8 +25,9 @@ export async function POST(request: NextRequest) {
       status: "todo" as const,
       scriptText: "",
       visualPrompt: "",
-      assigneeId: sessionUser.id,
-      assigneeName: sessionUser.displayName,
+      assigneeId: store.users.find((user) => user.role === "writer")?.id ?? sessionUser.id,
+      assigneeName:
+        store.users.find((user) => user.role === "writer")?.displayName ?? sessionUser.displayName,
       videoPreset: "Static hold",
       audioMode: "No audio",
       locked: false,

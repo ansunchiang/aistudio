@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canOperateScene, getEditableFields } from "@/lib/pipeline";
 import { getSessionUser } from "@/lib/session";
 import { createSceneEvent, updateStore } from "@/lib/store";
 
@@ -18,18 +19,6 @@ export async function PATCH(request: NextRequest, context: Context) {
 
   const body = (await request.json()) as Record<string, unknown>;
 
-  const editableFields = new Set([
-    "title",
-    "scriptText",
-    "visualPrompt",
-    "imageUrl",
-    "seedValue",
-    "videoUrl",
-    "videoPreset",
-    "audioMode",
-    "assigneeId"
-  ]);
-
   try {
     const updated = await updateStore((store) => {
       const scene = store.scenes.find((item) => item.id === Number(sceneId));
@@ -38,9 +27,11 @@ export async function PATCH(request: NextRequest, context: Context) {
         throw new Error("Scene not found");
       }
 
-      if (sessionUser.role !== "admin" && scene.assigneeId !== sessionUser.id) {
+      if (!canOperateScene(scene, sessionUser.id, sessionUser.role)) {
         throw new Error("Only the assignee or admin can edit this scene.");
       }
+
+      const editableFields = getEditableFields(sessionUser.role, scene.status);
 
       Object.entries(body).forEach(([key, value]) => {
         if (!editableFields.has(key)) {

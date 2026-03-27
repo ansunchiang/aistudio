@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callPoeModel } from "@/lib/poe";
+import { canGenerateForStage, canOperateScene } from "@/lib/pipeline";
 import { getSessionUser } from "@/lib/session";
 import { createSceneEvent, updateStore } from "@/lib/store";
 import { ModelTaskType, RoleKey } from "@/lib/types";
@@ -23,17 +24,6 @@ export async function POST(request: NextRequest, context: Context) {
   }
 
   const body = (await request.json()) as { taskType: ModelTaskType };
-  const allowedTasksByRole: Record<RoleKey, ModelTaskType[]> = {
-    admin: ["script", "prompt", "image", "video", "tts", "review"],
-    writer: ["script", "prompt"],
-    artist: ["image"],
-    editor: ["video", "tts"]
-  };
-
-  if (!allowedTasksByRole[sessionUser.role].includes(body.taskType)) {
-    return NextResponse.json({ error: "This role cannot run that task." }, { status: 403 });
-  }
-
   try {
     const storeResult = await updateStore(async (store) => {
       const scene = store.scenes.find((item) => item.id === Number(sceneId));
@@ -42,8 +32,12 @@ export async function POST(request: NextRequest, context: Context) {
         throw new Error("Scene not found");
       }
 
-      if (sessionUser.role !== "admin" && scene.assigneeId !== sessionUser.id) {
+      if (!canOperateScene(scene, sessionUser.id, sessionUser.role)) {
         throw new Error("Only the assignee or admin can generate for this scene.");
+      }
+
+      if (!canGenerateForStage(sessionUser.role, scene.status, body.taskType)) {
+        throw new Error("This task is not allowed for the current role or scene stage.");
       }
 
       const promptInput = [

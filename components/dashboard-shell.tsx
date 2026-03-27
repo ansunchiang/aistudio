@@ -30,6 +30,13 @@ const generationByRole: Record<RoleKey, Array<{ label: string; taskType: ModelTa
   ]
 };
 
+const stageOwnerLabel: Record<SceneStatus, string> = {
+  todo: "Writer",
+  script_done: "Artist",
+  image_done: "Editor",
+  video_done: "Admin"
+};
+
 function blankForm(scene: Scene) {
   return {
     title: scene.title,
@@ -64,6 +71,9 @@ export function DashboardShell({
   );
 
   const [form, setForm] = useState(() => blankForm(activeScene));
+  const isCurrentOwner =
+    !!activeScene && (sessionUser.role === "admin" || activeScene.assigneeId === sessionUser.id);
+  const canCreateScene = sessionUser.role === "admin";
 
   useEffect(() => {
     setForm(blankForm(activeScene));
@@ -230,8 +240,13 @@ export function DashboardShell({
           <span className="chip">{roleDescriptions[sessionUser.role]}</span>
         </div>
         <div className="toolbar-right">
-          <button type="button" className="secondary-button" onClick={handleCreateScene}>
-            新建分镜
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleCreateScene}
+            disabled={!canCreateScene}
+          >
+            {canCreateScene ? "新建分镜" : "仅管理员可新建分镜"}
           </button>
           <button type="button" className="secondary-button" onClick={handleLogout} disabled={isPending}>
             退出登录
@@ -272,6 +287,8 @@ export function DashboardShell({
                 <p className="scene-meta">
                   Assignee: {scene.assigneeName}
                   <br />
+                  Current stage owner: {stageOwnerLabel[scene.status]}
+                  <br />
                   Last update: {scene.updatedAt ? new Date(scene.updatedAt).toLocaleString() : "Seed data"}
                 </p>
               </button>
@@ -305,95 +322,161 @@ export function DashboardShell({
               </div>
 
               <div className="workspace-grid">
-                <article className="workspace-card wide">
-                  <div className="inline-row">
-                    <h3>Scene Setup</h3>
-                    <span className="muted">Assignee and operational metadata</span>
-                  </div>
-                  <div className="form-grid">
-                    <label className="field">
-                      <span>Title</span>
-                      <input
-                        value={form.title}
-                        onChange={(event) => setForm({ ...form, title: event.target.value })}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>Assignee</span>
-                      <select
-                        value={form.assigneeId}
-                        onChange={(event) => setForm({ ...form, assigneeId: event.target.value })}
-                      >
-                        {users.map((user) => (
-                          <option key={user.id} value={user.id}>
-                            {user.displayName} / {user.role}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="field">
-                      <span>Seed</span>
-                      <input
-                        value={form.seedValue}
-                        onChange={(event) => setForm({ ...form, seedValue: event.target.value })}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>Motion Preset</span>
-                      <input
-                        value={form.videoPreset}
-                        onChange={(event) => setForm({ ...form, videoPreset: event.target.value })}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>Audio Mode</span>
-                      <input
-                        value={form.audioMode}
-                        onChange={(event) => setForm({ ...form, audioMode: event.target.value })}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>Image URL</span>
-                      <input
-                        value={form.imageUrl}
-                        onChange={(event) => setForm({ ...form, imageUrl: event.target.value })}
-                      />
-                    </label>
-                    <label className="field wide">
-                      <span>Video URL</span>
-                      <input
-                        value={form.videoUrl}
-                        onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
-                      />
-                    </label>
-                  </div>
-                </article>
+                {sessionUser.role === "admin" ? (
+                  <article className="workspace-card wide">
+                    <div className="inline-row">
+                      <h3>Admin Control Plane</h3>
+                      <span className="muted">Project routing, assignment, approval, export</span>
+                    </div>
+                    <div className="form-grid">
+                      <label className="field">
+                        <span>Title</span>
+                        <input
+                          value={form.title}
+                          onChange={(event) => setForm({ ...form, title: event.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Assignee</span>
+                        <select
+                          value={form.assigneeId}
+                          onChange={(event) => setForm({ ...form, assigneeId: event.target.value })}
+                        >
+                          {users.map((user) => (
+                            <option key={user.id} value={user.id}>
+                              {user.displayName} / {user.role}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>Image URL</span>
+                        <input
+                          value={form.imageUrl}
+                          onChange={(event) => setForm({ ...form, imageUrl: event.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Video URL</span>
+                        <input
+                          value={form.videoUrl}
+                          onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <div className="script-box">
+                      Script:
+                      {"\n"}
+                      {form.scriptText || "No script yet"}
+                      {"\n\n"}
+                      Visual Prompt:
+                      {"\n"}
+                      {form.visualPrompt || "No prompt yet"}
+                    </div>
+                  </article>
+                ) : null}
 
-                <article className="workspace-card">
-                  <h3>Writer Module</h3>
-                  <p>剧本撰写、扩写和文字打磨。</p>
-                  <label className="field">
-                    <span>Script</span>
-                    <textarea
-                      rows={11}
-                      value={form.scriptText}
-                      onChange={(event) => setForm({ ...form, scriptText: event.target.value })}
-                    />
-                  </label>
-                </article>
+                {sessionUser.role === "writer" ? (
+                  <article className="workspace-card wide">
+                    <h3>Writer Module</h3>
+                    <p>Markdown 剧本创作 + AI 扩写 + 分镜视觉 Prompt 生成。</p>
+                    <label className="field">
+                      <span>Script</span>
+                      <textarea
+                        rows={12}
+                        value={form.scriptText}
+                        onChange={(event) => setForm({ ...form, scriptText: event.target.value })}
+                        disabled={!isCurrentOwner || activeScene.status !== "todo"}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Visual Prompt</span>
+                      <textarea
+                        rows={10}
+                        value={form.visualPrompt}
+                        onChange={(event) => setForm({ ...form, visualPrompt: event.target.value })}
+                        disabled={!isCurrentOwner || activeScene.status !== "todo"}
+                      />
+                    </label>
+                  </article>
+                ) : null}
 
-                <article className="workspace-card">
-                  <h3>Artist Module</h3>
-                  <p>结构化 Prompt、生图约束和风格一致性。</p>
-                  <label className="field">
-                    <span>Visual Prompt</span>
-                    <textarea
-                      rows={11}
-                      value={form.visualPrompt}
-                      onChange={(event) => setForm({ ...form, visualPrompt: event.target.value })}
-                    />
-                  </label>
-                </article>
+                {sessionUser.role === "artist" ? (
+                  <article className="workspace-card wide">
+                    <h3>Artist Module</h3>
+                    <p>资源词注入、生图结果确认、Seed 管理和风格统一。</p>
+                    <div className="script-box">
+                      Source Script:
+                      {"\n"}
+                      {form.scriptText || "Writer has not finished this scene yet."}
+                    </div>
+                    <label className="field">
+                      <span>Visual Prompt</span>
+                      <textarea
+                        rows={10}
+                        value={form.visualPrompt}
+                        onChange={(event) => setForm({ ...form, visualPrompt: event.target.value })}
+                        disabled={!isCurrentOwner || activeScene.status !== "script_done"}
+                      />
+                    </label>
+                    <div className="form-grid">
+                      <label className="field">
+                        <span>Seed</span>
+                        <input
+                          value={form.seedValue}
+                          onChange={(event) => setForm({ ...form, seedValue: event.target.value })}
+                          disabled={!isCurrentOwner || activeScene.status !== "script_done"}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Image URL</span>
+                        <input
+                          value={form.imageUrl}
+                          onChange={(event) => setForm({ ...form, imageUrl: event.target.value })}
+                          disabled={!isCurrentOwner || activeScene.status !== "script_done"}
+                        />
+                      </label>
+                    </div>
+                  </article>
+                ) : null}
+
+                {sessionUser.role === "editor" ? (
+                  <article className="workspace-card wide">
+                    <h3>Editor Module</h3>
+                    <p>图生视频、TTS、镜头运动参数和导出配置。</p>
+                    <div className="script-box">
+                      Source Image:
+                      {"\n"}
+                      {form.imageUrl || "Artist has not delivered an image yet."}
+                    </div>
+                    <div className="form-grid">
+                      <label className="field">
+                        <span>Motion Preset</span>
+                        <input
+                          value={form.videoPreset}
+                          onChange={(event) => setForm({ ...form, videoPreset: event.target.value })}
+                          disabled={!isCurrentOwner || activeScene.status !== "image_done"}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Audio Mode</span>
+                        <input
+                          value={form.audioMode}
+                          onChange={(event) => setForm({ ...form, audioMode: event.target.value })}
+                          disabled={!isCurrentOwner || activeScene.status !== "image_done"}
+                        />
+                      </label>
+                      <label className="field wide">
+                        <span>Video URL</span>
+                        <input
+                          value={form.videoUrl}
+                          onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
+                          disabled={!isCurrentOwner || activeScene.status !== "image_done"}
+                        />
+                      </label>
+                    </div>
+                  </article>
+                ) : null}
 
                 <article className="workspace-card wide">
                   <div className="inline-row">
@@ -402,10 +485,10 @@ export function DashboardShell({
                   </div>
 
                   <div className="action-row">
-                    <button type="button" className="primary-button" onClick={handleSave}>
+                    <button type="button" className="primary-button" onClick={handleSave} disabled={!isCurrentOwner}>
                       保存分镜
                     </button>
-                    <button type="button" className="secondary-button" onClick={handleAdvance}>
+                    <button type="button" className="secondary-button" onClick={handleAdvance} disabled={!isCurrentOwner}>
                       推进到下一阶段
                     </button>
                     {generationByRole[sessionUser.role].map((action) => (
@@ -414,11 +497,17 @@ export function DashboardShell({
                         type="button"
                         className="secondary-button"
                         onClick={() => handleGenerate(action.taskType)}
+                        disabled={!isCurrentOwner}
                       >
                         {action.label}
                       </button>
                     ))}
                   </div>
+
+                  <p className="muted">
+                    Current assignee: {activeScene.assigneeName}. Current stage: {statusLabels[activeScene.status]}.
+                    Only the current assignee or admin can operate this scene.
+                  </p>
 
                   <div className="timeline">
                     {data.pipeline.map((step, index) => (

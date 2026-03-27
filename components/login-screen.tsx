@@ -2,13 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { getDemoCredentials } from "@/lib/auth";
 import { User } from "@/lib/types";
 
 export function LoginScreen({ users }: { users: User[] }) {
   const router = useRouter();
-  const [selectedUser, setSelectedUser] = useState(users[0]?.username ?? "");
+  const [username, setUsername] = useState(users[0]?.username ?? "");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
+  const demoCredentials = getDemoCredentials();
 
   async function handleLogin() {
     setError("");
@@ -18,7 +21,7 @@ export function LoginScreen({ users }: { users: User[] }) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ username: selectedUser })
+      body: JSON.stringify({ username, password })
     });
 
     if (!response.ok) {
@@ -39,19 +42,42 @@ export function LoginScreen({ users }: { users: User[] }) {
         <span className="eyebrow">AI StoryFlow / Team Sign In</span>
         <h1>进入协作工作台</h1>
         <p className="muted">
-          选择一个预置角色即可登录。这个版本已支持本地持久化、分镜编辑、状态推进和 Poe 生成。
+          使用账号口令登录。系统会根据角色自动进入对应工作流，并限制越权操作。
         </p>
 
+        <div className="form-grid">
+          <label className="field wide">
+            <span>Username</span>
+            <input value={username} onChange={(event) => setUsername(event.target.value)} />
+          </label>
+          <label className="field wide">
+            <span>Password</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  void handleLogin();
+                }
+              }}
+            />
+          </label>
+        </div>
+
         <div className="login-options">
-          {users.map((user) => (
+          {demoCredentials.map((item) => (
             <button
-              key={user.id}
+              key={item.username}
               type="button"
-              className={`user-card${selectedUser === user.username ? " selected" : ""}`}
-              onClick={() => setSelectedUser(user.username)}
+              className={`user-card${username === item.username ? " selected" : ""}`}
+              onClick={() => {
+                setUsername(item.username);
+                setPassword(item.password);
+              }}
             >
-              <strong>{user.displayName}</strong>
-              <span>{user.role}</span>
+              <strong>{item.username}</strong>
+              <span>{item.role}</span>
             </button>
           ))}
         </div>

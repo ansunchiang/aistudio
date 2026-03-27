@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Auto Sync"
+  short_description: "Auto-commit and push Git changes safely."
+  default_prompt: "Use $github-auto-sync to set up automatic GitHub syncing for this repository."
