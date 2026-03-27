@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16
+    container_name: ai-storyflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ai_storyflow
+      POSTGRES_USER: storyflow_user
+      POSTGRES_PASSWORD: storyflow_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storyflow_user -d ai_storyflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-storyflow-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://storyflow_user:storyflow_password@db:5432/ai_storyflow
+      POE_API_KEY: ${POE_API_KEY:-}
+    ports:
+      - "3000:3000"
+    command: sh -c "node scripts/init-db.mjs && npm run start"
+
+volumes:
+  postgres_data:
